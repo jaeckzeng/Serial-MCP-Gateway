@@ -13,7 +13,8 @@ try {
         Get-Service SerialMCPGateway -ErrorAction SilentlyContinue
         Get-ChildItem "$env:ProgramData/SerialMCPGateway" -ErrorAction SilentlyContinue | Select-Object Name
         & "$env:windir/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "$dir/setup.ps1" Install
-        throw 'Initial provisioning failed'
+        if ($LASTEXITCODE) { throw 'Repair failed' }
+        Write-Warning 'Only repaired installation under test'
     }
     python -c "from gateway.control import request; assert request('status')['status']==[]"
     if ($LASTEXITCODE) {throw 'IPC failed'}

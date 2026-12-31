@@ -26,6 +26,11 @@ try {
     if ((Get-Service SerialMCPGateway).Status -ne 'Running') {throw 'GUI terminated service'}
     python -m tests.virtual_windows "$dir/gateway_bridge.exe"
     if ($LASTEXITCODE) {throw 'Bridge test failed'}
+    if (Test-Path 'upstream/target/debug/examples/synthetic.exe') {
+        $test=Start-Process python -ArgumentList '-u -m tests.installed upstream/target/debug/examples/synthetic.exe' -NoNewWindow -PassThru
+        if (!$test.WaitForExit(120000)) { taskkill.exe /T /F /PID $test.Id; throw 'Installed mapping timeout' }
+        if ($test.ExitCode) {throw 'Installed mapping failure'}
+    }
 } finally {
     if (Test-Path setup-test.log) { Get-Content setup-test.log | Select-String 'Process exit code|Exception|Installation failed' }
     if (Test-Path "$dir/unins000.exe") {

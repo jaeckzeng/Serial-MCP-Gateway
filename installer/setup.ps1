@@ -1,5 +1,14 @@
 param([ValidateSet('Install','Remove','Stop')][string]$Mode='Install')
 $ErrorActionPreference='Stop'
+# Launchers may pass PowerShell 7 module paths into Windows PowerShell.
+$env:PSModulePath=Join-Path $PSHOME 'Modules'
+Import-Module (Join-Path $PSHOME 'Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1')
+function Read-InstallerDigest([string]$file) {
+    $stream=[IO.File]::OpenRead($file)
+    $digest=[Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($digest.ComputeHash($stream)).Replace('-','') }
+    finally { $stream.Dispose(); $digest.Dispose() }
+}
 $ProgressPreference='SilentlyContinue'
 $name='SerialMCPGateway'
 $root=Join-Path $env:ProgramData $name
@@ -42,7 +51,7 @@ try {
                     Start-Sleep 2
                 }
             }
-            if ((Get-FileHash -Path $pkg -Algorithm SHA256).Hash -ne '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a' -or
+            if ((Read-InstallerDigest $pkg) -ne '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a' -or
                 (Get-AuthenticodeSignature $pkg).Status -ne 'Valid') { throw 'Driver package integrity' }
             $p=Start-Process $pkg -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RESTARTEXITCODE=3010' -Wait -PassThru
             if ($p.ExitCode -notin 0,3010) { throw "USBip installation failed $($p.ExitCode)" }

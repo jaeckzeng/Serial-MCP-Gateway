@@ -1,0 +1,24 @@
+name: A1 source preflight
+on:
+  push:
+    branches: [test/a1-windows-driver]
+    paths: ['scripts/validate-driver.ps1', '.github/workflows/a1-source.yml']
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./scripts/validate-driver.ps1 -Install false
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: driver-evidence
+          path: evidence/
+          retention-days: 14
+          if-no-files-found: error

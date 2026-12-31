@@ -1,0 +1,33 @@
+name: Owner package acceptance
+on:
+  push:
+    branches: [main]
+    paths: ['.github/package-request']
+permissions:
+  contents: read
+  actions: read
+concurrency: windows-driver-validation
+jobs:
+  acceptance:
+    if: github.repository == 'jaeckzeng/Serial-MCP-Gateway' && github.actor == 'jaeckzeng' && github.event.head_commit.message == 'request package 757f665d79ee201e8c0c90e9f66f9eee4489cbfe'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 757f665d79ee201e8c0c90e9f66f9eee4489cbfe
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 53005000300
+          github-token: ${{ github.token }}
+          name: Gateway-Windows-x64
+          path: out
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pyserial==3.5 pywin32==311
+      - shell: pwsh
+        run: |
+          if ((Get-FileHash out/SerialMCPGateway-0.1.0-x64.exe).Hash -ne '8E46AD3944ABCD8D70A81ACD162551EE1B39BCC197BC159C9189580300275F6B') { throw 'Package mismatch' }
+          ./scripts/package-smoke.ps1

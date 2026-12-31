@@ -1,0 +1,43 @@
+name: Owner requested A1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/driver-request']
+permissions:
+  contents: read
+concurrency:
+  group: windows-driver-validation
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: >-
+      github.actor == 'jaeckzeng' && github.event.head_commit.message == 'request hosted A1 261dad496e163ee82d21612b450050150c6079bb' && github.repository == 'jaeckzeng/Serial-MCP-Gateway' && github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: 261dad496e163ee82d21612b450050150c6079bb
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: RahulP5/SerialLoom
+          ref: 4dc8fa3b93f8a1d305fc51bd9e1a21b8e058c457
+          path: upstream
+          persist-credentials: false
+      - name: Validate
+        shell: pwsh
+        env:
+          APPROVED_REVISION: 261dad496e163ee82d21612b450050150c6079bb
+        run: ./scripts/validate-driver.ps1 -Install true
+      - name: Clean up owned installation
+        if: always()
+        shell: pwsh
+        run: ./scripts/cleanup-driver.ps1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: driver-evidence
+          path: evidence/
+          retention-days: 14
+          if-no-files-found: error

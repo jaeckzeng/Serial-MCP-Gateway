@@ -9,14 +9,14 @@ permissions:
 concurrency: windows-driver-validation
 jobs:
   acceptance:
-    if: github.repository == 'jaeckzeng/Serial-MCP-Gateway' && github.actor == 'jaeckzeng' && github.event.head_commit.message == 'request package 7fa89303d0e17b29d957d9482e1a3defa593f51c'
+    if: github.repository == 'jaeckzeng/Serial-MCP-Gateway' && github.actor == 'jaeckzeng' && github.event.head_commit.message == 'request package 9c07f7f490f5bcaf148785637ae6cf643db5afb5'
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 7fa89303d0e17b29d957d9482e1a3defa593f51c
+          ref: 9c07f7f490f5bcaf148785637ae6cf643db5afb5
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           run-id: 53005000300

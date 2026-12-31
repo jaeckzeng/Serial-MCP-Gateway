@@ -14,18 +14,20 @@ $packages = @(Get-ChildItem $store -Directory -Filter 'usbip*')
   securityServicesRunning=$guard.SecurityServicesRunning; usbipPackages=$packages.Count
   ports=@([IO.Ports.SerialPort]::GetPortNames()); devices=$baseline.Count
 } | ConvertTo-Json | Tee-Object evidence/environment.json
-if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REF -ne 'refs/heads/main' -or
-    $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or $env:GITHUB_REPOSITORY -ne 'jaeckzeng/Serial-MCP-Gateway') { throw 'BLOCKED_ENV: hosted main dispatch required' }
+$readonlyPush = $Install -eq 'false' -and $env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/test/a1-windows-driver'
+if (!$readonlyPush -and ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REF -ne 'refs/heads/main' -or
+    $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or $env:GITHUB_REPOSITORY -ne 'jaeckzeng/Serial-MCP-Gateway')) { throw 'BLOCKED_ENV: hosted main dispatch required' }
 if (!$admin -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -or $packages.Count -or
     (Test-Path "$env:ProgramFiles/USBip") -or ($baseline | Where-Object FriendlyName -Match 'USBip') -or
     (Get-Service -Name 'usbip*' -ErrorAction SilentlyContinue)) { throw 'BLOCKED_ENV: incompatible or shared runner' }
-./scripts/build-probe.ps1
+if (!$readonlyPush) { ./scripts/build-probe.ps1 }
 $tag = 'v.0.9.8.1'
 $file = 'USBip-0.9.8.1-x64.exe'
 $expected = '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a'
 $url = "https://github.com/vadimgrn/usbip-win2/releases/download/$tag/$file"
 $release = Invoke-RestMethod "https://api.github.com/repos/vadimgrn/usbip-win2/releases/tags/$tag"
 $asset = @($release.assets | Where-Object name -eq $file)
+Write-Host "Release digest $($asset[0].digest)"
 if ($asset.Count -ne 1 -or $asset[0].browser_download_url -ne $url -or $asset[0].digest -ne "sha256:$expected") { throw 'Missing or mismatched release digest' }
 $exe = Join-Path $env:RUNNER_TEMP $file
 Invoke-WebRequest $url -OutFile $exe

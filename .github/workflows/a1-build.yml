@@ -1,0 +1,29 @@
+name: A1 compile only
+on:
+  push:
+    branches: [test/a1-windows-driver]
+    paths: ['scripts/**', '.github/workflows/a1-build.yml']
+  pull_request:
+    paths: ['scripts/**', '.github/workflows/a1-build.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: RahulP5/SerialLoom
+          ref: 4dc8fa3b93f8a1d305fc51bd9e1a21b8e058c457
+          path: upstream
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem scripts/*.ps1) {
+            [void][scriptblock]::Create((Get-Content $file -Raw))
+          }
+          ./scripts/build-probe.ps1

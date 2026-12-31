@@ -24,11 +24,24 @@ Source: "..\docs\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"
 [Icons]
 Name: "{autoprograms}\Serial MCP Gateway"; Filename: "{app}\ui\GatewayUI.exe"
 [Run]
-Filename: "{app}\ui\GatewayUI.exe"; Description: "Open Serial MCP Gateway"; Flags: postinstall nowait skipifsilent runasoriginaluser
+Filename: "{app}\ui\GatewayUI.exe"; Description: "Open Serial MCP Gateway"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: ServiceReady
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File ""{app}\setup.ps1"" Remove"; Flags: runhidden waituntilterminated; RunOnceId: "ServiceRemoval"
 
 [Code]
+var InstallFailed: Boolean;
+
+function GetCustomSetupExitCode(): Integer;
+begin
+  Result := 0;
+  if InstallFailed then Result := 42;
+end;
+
+function ServiceReady(): Boolean;
+begin
+  Result := not InstallFailed;
+end;
+
 function Manage(Mode: String): Boolean;
 var Code: Integer;
 begin
@@ -47,7 +60,11 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
-    if not Manage('Install') then RaiseException('Gateway installation failed. Check USBip and Windows service status.');
+  begin
+    InstallFailed := not Manage('Install');
+    if InstallFailed then
+      SuppressibleMsgBox('Installation incomplete. See the Windows event log and ProgramData\SerialMCPGateway\setup-error.txt. Run setup again to repair.', mbError, MB_OK, IDOK);
+  end;
 end;
 
 function NeedRestart(): Boolean;

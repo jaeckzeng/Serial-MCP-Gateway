@@ -33,7 +33,6 @@ jobs:
           Copy-Item gateway/bridge.rs "$dir/gateway_bridge.rs"
           rustup toolchain install 1.95.0 --profile minimal
           cargo +1.95.0 build --manifest-path upstream/Cargo.toml --locked -p serialloom-core --example gateway_bridge
-      - run: python -m pip install --upgrade pip
       - run: python -m pip install pyinstaller==6.16.0 pywin32==311
       - run: python -m PyInstaller --noconfirm --onedir --name GatewayService --hidden-import win32timezone --hidden-import uvicorn.loops.asyncio --hidden-import uvicorn.protocols.http.h11_impl --collect-submodules uvicorn --copy-metadata mcp --collect-data mcp service.py
       - shell: pwsh

@@ -26,13 +26,23 @@ try {
         if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or !$acl.AreAccessRulesProtected -or
             !(Test-Path "$root/owner.sid") -or $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin 'S-1-5-18','S-1-5-32-544') { throw 'Untrusted data directory' }
     }
+    $trusted=$true
     $store="$env:windir/System32/DriverStore/FileRepository"
     $existing=@(Get-ChildItem $store -Directory -Filter 'usbip*')
     if (!$existing.Count) {
         $pkg=Join-Path $root 'USBip-0.9.8.1-x64.exe'
         try {
-            Invoke-WebRequest -UseBasicParsing 'https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe' -OutFile $pkg
-            if ((Get-FileHash $pkg).Hash -ne '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a' -or
+            [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+            foreach ($attempt in 1..3) {
+                try {
+                    Invoke-WebRequest -UseBasicParsing 'https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/USBip-0.9.8.1-x64.exe' -OutFile $pkg -TimeoutSec 90
+                    break
+                } catch {
+                    if ($attempt -eq 3) {throw}
+                    Start-Sleep 2
+                }
+            }
+            if ((Get-FileHash -Path $pkg -Algorithm SHA256).Hash -ne '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a' -or
                 (Get-AuthenticodeSignature $pkg).Status -ne 'Valid') { throw 'Driver package integrity' }
             $p=Start-Process $pkg -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RESTARTEXITCODE=3010' -Wait -PassThru
             if ($p.ExitCode -notin 0,3010) { throw "USBip installation failed $($p.ExitCode)" }
@@ -54,9 +64,20 @@ try {
     sc.exe failure $name reset= 86400 actions= restart/5000/restart/15000/restart/30000
     if ($LASTEXITCODE) {throw 'Recovery configuration failed'}
     Start-Service $name
-    Start-Sleep 5
+    $ready=$false
+    foreach ($attempt in 1..12) {
+        Start-Sleep 2
+        if ((Test-Path "$root/access.json") -and (Test-Path "$root/config.json")) {
+            $check=Start-Process "$PSScriptRoot/ui/GatewayUI.exe" -ArgumentList '--check' -Wait -PassThru
+            if ($check.ExitCode -eq 0) { $ready=$true; break }
+        }
+    }
+    if (!$ready) { throw 'IPC readiness failed' }
     if ((Get-Service $name).Status -ne 'Running') {throw 'Service startup failed'}
 } catch {
+    if ($trusted) {
+        "$($_.Exception.Message) at line $($_.InvocationInfo.ScriptLineNumber)" | Set-Content "$root/setup-error.txt"
+    }
     if ($created) {
         Stop-Service $name -ErrorAction SilentlyContinue
         sc.exe delete $name

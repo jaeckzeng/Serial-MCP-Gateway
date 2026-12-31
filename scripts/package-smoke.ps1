@@ -6,6 +6,7 @@ $exe=(Resolve-Path 'out/SerialMCPGateway-0.1.0-x64.exe').Path
 try {
     $p=Start-Process $exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /LOG=setup-test.log'
     Write-Host "setup=$($p.ExitCode)"
+    if (Test-Path "$env:ProgramData/SerialMCPGateway/setup-error.txt") { Get-Content "$env:ProgramData/SerialMCPGateway/setup-error.txt" }
     if ($p.ExitCode -notin 0,3010) {throw 'Install failed'}
     if (!(Test-Path "$env:ProgramData/SerialMCPGateway/access.json")) {
         Write-Host 'No keys after installation. Capturing installer diagnostics'

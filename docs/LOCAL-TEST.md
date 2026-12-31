@@ -10,3 +10,19 @@
 6. 卸载前先停用并删除实验映射。当前保留 ProgramData 中的配置及密钥、可能共享的 USBip 驱动和 Windows 记忆的 COM 编号。确定没有其他用户后才可从系统已安装应用中单独卸载 USBip。不要上传 access.json、原始串口业务数据或包含令牌的截图。
 
 反馈请包含系统版本、适配器类型、步骤、期望、实际、错误码及脱敏日志。不要把未执行项目标为通过。
+
+### 只读诊断脚本
+
+仓库 scripts/validate-local.ps1 不安装驱动、不打开 COM、不请求访问令牌、不触发重启。检查使用默认端口 8765。在 PowerShell 中从仓库根目录运行，若组织策略阻止脚本，请保留现有策略并使用上面的手动检查。
+
+```powershell
+.\scripts\validate-local.ps1 -Phase BeforeRestart
+```
+
+自行安全重启后，再执行以下命令。
+
+```powershell
+.\scripts\validate-local.ps1 -Phase AfterRestart
+```
+
+报告写入“文档”下的 SerialGatewayChecks 目录。预期重启时间变化、服务 Running / Auto、控制器状态正常、匿名访问 HTTP 403。非管理员可能无法读取安全启动状态，此时报告 unknown。此脚本不能验证无人登录期间的真实数据传输。

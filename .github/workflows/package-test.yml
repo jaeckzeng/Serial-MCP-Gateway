@@ -9,14 +9,14 @@ permissions:
 concurrency: windows-driver-validation
 jobs:
   acceptance:
-    if: github.repository == 'jaeckzeng/Serial-MCP-Gateway' && github.actor == 'jaeckzeng' && github.event.head_commit.message == 'request package 8084540a5a51442118ebb137a650a9d8f7bfe3ba'
+    if: github.repository == 'jaeckzeng/Serial-MCP-Gateway' && github.actor == 'jaeckzeng' && github.event.head_commit.message == 'request package 4241ef85fe0faa4337376dd6d6a4acba1775d445'
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 8084540a5a51442118ebb137a650a9d8f7bfe3ba
+          ref: 4241ef85fe0faa4337376dd6d6a4acba1775d445
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           run-id: 53006538622
@@ -26,7 +26,26 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
-      - run: python -m pip install pyserial==3.5 pywin32==311
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: RahulP5/SerialLoom
+          ref: 4dc8fa3b93f8a1d305fc51bd9e1a21b8e058c457
+          path: upstream
+          persist-credentials: false
+      - run: python -m pip install -r requirements.txt pywin32==311
+      - shell: pwsh
+        run: |
+          $dir = 'upstream/crates/serialloom-core'
+          $src = "$dir/src/usbip/cdc.rs"
+          $before = Get-Content $src -Raw
+          $after = $before.Replace('PRODUCT_ID: u16 = 0x0001;', 'PRODUCT_ID: u16 = 0x0002;')
+          if ($after -eq $before) { throw 'Test device ID not set' }
+          Set-Content $src -Value $after -Encoding utf8NoBOM
+          New-Item -Force -ItemType Directory "$dir/examples" | Out-Null
+          Copy-Item gateway/bridge.rs "$dir/examples/synthetic.rs"
+          rustup toolchain install 1.95.0 --profile minimal
+          cargo +1.95.0 build --manifest-path upstream/Cargo.toml --locked -p serialloom-core --example synthetic
+          if ($LASTEXITCODE -or !(Test-Path upstream/target/debug/examples/synthetic.exe)) {throw 'Missing simulator'}
       - shell: pwsh
         run: |
           if ((Get-FileHash out/SerialMCPGateway-0.1.0-x64.exe).Hash -ne 'E01FF1F1080A51AB14A2DB8398E889B44A4D6B66ADE2EC4D8E8678854EA2B3FC') { throw 'Package mismatch' }

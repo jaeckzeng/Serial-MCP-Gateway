@@ -46,8 +46,8 @@ foreach ($round in 1,2) {
   $env:GITHUB_RUN_ID | Set-Content "$env:RUNNER_TEMP/gateway-install.marker"
   $p = Start-Process $exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /RESTARTEXITCODE=3010' -PassThru -Wait
   "install=$($p.ExitCode)" | Tee-Object "evidence/install-$round.txt"
-  if ($p.ExitCode -eq 3010) { throw 'BLOCKED_ENV: reboot required' }
-  if ($p.ExitCode) { throw 'Installation failed' }
+  if ($p.ExitCode -eq 3010) { Write-Warning 'Restart pending. Only test a functioning live controller. No reboot certification.' }
+  if ($p.ExitCode -notin 0,3010) { throw 'Installation failed' }
   foreach ($driver in 'usbip2_ude','usbip2_filter') {
     $dirs = @(Get-ChildItem $store -Directory -Filter "$driver.inf_*")
     if ($dirs.Count -ne 1) { throw "Driver store mismatch $driver" }
@@ -60,6 +60,12 @@ foreach ($round in 1,2) {
       if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'CN=Microsoft Windows Hardware Compatibility Publisher,') { throw 'Driver trust failure' }
     }
   }
+  Get-Content "evidence/install-$round.txt"
+  $nodes = @(Get-PnpDevice -PresentOnly | Where-Object { $_.FriendlyName -like '*USBip*' -or $_.InstanceId -like 'ROOT\USBIP*' })
+  $nodes | Select-Object Status,FriendlyName,Problem | Format-Table
+  if (!$nodes.Count -or ($nodes | Where-Object Status -ne OK)) { throw 'BLOCKED_ENV: controller not ready' }
+  & "$env:ProgramFiles/USBip/usbip.exe" port
+  if ($LASTEXITCODE) { throw 'BLOCKED_ENV: VHCI unavailable' }
   if ($round -eq 1) {
     & ./upstream/target/debug/examples/gateway_probe.exe @seeds 2>&1 | Tee-Object evidence/probe.txt
     if ($LASTEXITCODE) { throw "Loopback failed $LASTEXITCODE" }

@@ -1,0 +1,35 @@
+$ErrorActionPreference='Stop'
+if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTOR -ne 'jaeckzeng' -or $env:GITHUB_REF -ne 'refs/heads/main') {throw 'Isolated owner run only'}
+$dir="$env:ProgramFiles/SerialMCPGateway"
+if ((Test-Path $dir) -or (Test-Path "$env:ProgramData/SerialMCPGateway") -or (Get-Service SerialMCPGateway -ErrorAction SilentlyContinue) -or (Get-ChildItem "$env:windir/System32/DriverStore/FileRepository" -Filter 'usbip*')) {throw 'Existing resources'}
+$exe=(Resolve-Path 'out/SerialMCPGateway-0.1.0-x64.exe').Path
+try {
+    $p=Start-Process $exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /LOG=setup-test.log'
+    Write-Host "setup=$($p.ExitCode)"
+    if ($p.ExitCode -notin 0,3010) {throw 'Install failed'}
+    python -c "from gateway.control import request; assert request('status')['status']==[]"
+    if ($LASTEXITCODE) {throw 'IPC failed'}
+    $ui=Start-Process "$dir/ui/GatewayUI.exe" -PassThru
+    Start-Sleep 6
+    try {
+        $ui.Refresh()
+        if ($ui.HasExited -or $ui.MainWindowTitle -ne 'Serial MCP Gateway') {throw 'Dashboard startup failed'}
+    } finally { if (!$ui.HasExited) { Stop-Process -Id $ui.Id } }
+    if ((Get-Service SerialMCPGateway).Status -ne 'Running') {throw 'GUI terminated service'}
+    python -m tests.virtual_windows "$dir/gateway_bridge.exe"
+    if ($LASTEXITCODE) {throw 'Bridge test failed'}
+} finally {
+    if (Test-Path setup-test.log) { Get-Content setup-test.log | Select-String 'Process exit code|Exception|Installation failed' }
+    if (Test-Path "$dir/unins000.exe") {
+        $un=Start-Process "$dir/unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+        if ($un.ExitCode -or (Get-Service SerialMCPGateway -ErrorAction SilentlyContinue)) {throw 'Service removal failed'}
+    }
+    # Driver belongs only to this disposable run. Leave any busy controller alone.
+    $driver="$env:ProgramFiles/USBip"
+    if (Test-Path "$driver/usbip.exe") {
+        $ports=& "$driver/usbip.exe" port
+        if ($LASTEXITCODE -or ($ports -match 'usbip://|Port\s+\d+:')) {throw 'Controller busy'}
+        $u=Start-Process "$driver/unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+        if ($u.ExitCode) {throw 'Driver cleanup failed'}
+    }
+}

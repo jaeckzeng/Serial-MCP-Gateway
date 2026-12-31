@@ -15,8 +15,9 @@ $packages = @(Get-ChildItem $store -Directory -Filter 'usbip*')
   ports=@([IO.Ports.SerialPort]::GetPortNames()); devices=$baseline.Count
 } | ConvertTo-Json | Tee-Object evidence/environment.json
 $readonlyPush = $Install -eq 'false' -and $env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/test/a1-windows-driver'
+$requested = $env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_ACTOR -eq 'jaeckzeng' -and $env:GITHUB_WORKFLOW -eq 'Owner requested A1' -and $env:APPROVED_REVISION -eq (git rev-parse HEAD)
 if (!$readonlyPush -and ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REF -ne 'refs/heads/main' -or
-    $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or $env:GITHUB_REPOSITORY -ne 'jaeckzeng/Serial-MCP-Gateway')) { throw 'BLOCKED_ENV: hosted main dispatch required' }
+    (!$requested -and $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch') -or $env:GITHUB_REPOSITORY -ne 'jaeckzeng/Serial-MCP-Gateway')) { throw 'BLOCKED_ENV: hosted main dispatch required' }
 if (!$admin -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64' -or $packages.Count -or
     (Test-Path "$env:ProgramFiles/USBip") -or ($baseline | Where-Object FriendlyName -Match 'USBip') -or
     (Get-Service -Name 'usbip*' -ErrorAction SilentlyContinue)) { throw 'BLOCKED_ENV: incompatible or shared runner' }
@@ -34,7 +35,7 @@ Invoke-WebRequest $url -OutFile $exe
 $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
 $sig = Get-AuthenticodeSignature $exe
 "$url $hash installer=$($sig.Status)" | Tee-Object evidence/source.txt
-if ($hash -ne $expected -or $sig.Status -notin 'Valid','NotSigned') { throw 'Installer integrity failure' }
+if ($hash -ne $expected -or $sig.Status -ne 'Valid') { throw 'Installer integrity failure' }
 if ($Install -ne 'true') { 'Preflight only' | Set-Content evidence/preflight.txt; return }
 $seeds = @(1..2 | ForEach-Object { [guid]::NewGuid().ToString('N').Substring(0,10).ToUpperInvariant() })
 foreach ($seed in $seeds) {

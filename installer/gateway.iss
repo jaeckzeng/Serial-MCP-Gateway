@@ -1,0 +1,57 @@
+[Setup]
+AppId=SerialMCPGateway
+AppName=Serial MCP Gateway
+AppVersion=0.1.0
+DefaultDirName={autopf}\SerialMCPGateway
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+PrivilegesRequired=admin
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\out
+OutputBaseFilename=SerialMCPGateway-0.1.0-x64
+Compression=lzma2/fast
+SolidCompression=yes
+WizardStyle=modern
+SetupLogging=yes
+
+[Files]
+Source: "..\dist\GatewayService\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\dist\GatewayUI\*"; DestDir: "{app}\ui"; Flags: recursesubdirs ignoreversion
+Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\upstream\LICENSE"; DestDir: "{app}"; DestName: "SerialLoom-LICENSE.txt"
+Source: "..\docs\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"
+[Icons]
+Name: "{autoprograms}\Serial MCP Gateway"; Filename: "{app}\ui\GatewayUI.exe"
+[Run]
+Filename: "{app}\ui\GatewayUI.exe"; Description: "Open Serial MCP Gateway"; Flags: postinstall nowait skipifsilent runasoriginaluser
+[UninstallRun]
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File ""{app}\setup.ps1"" Remove"; Flags: runhidden waituntilterminated; RunOnceId: "ServiceRemoval"
+
+[Code]
+function Manage(Mode: String): Boolean;
+var Code: Integer;
+begin
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "' + ExpandConstant('{app}\setup.ps1') + '" ' + Mode,
+    '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if FileExists(ExpandConstant('{app}\setup.ps1')) then
+    if not Manage('Stop') then Result := 'Could not stop the existing service.';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    if not Manage('Install') then RaiseException('Gateway installation failed. Check USBip and Windows service status.');
+end;
+
+function NeedRestart(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{commonappdata}\SerialMCPGateway\restart.flag'));
+  if Result then DeleteFile(ExpandConstant('{commonappdata}\SerialMCPGateway\restart.flag'));
+end;

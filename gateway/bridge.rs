@@ -9,10 +9,30 @@ fn main() -> Result<(),Box<dyn std::error::Error>> {
     let vhci = Vhci::open()?;
     let hub = vhci.attach("127.0.0.1",server.port(),dev.busid())?;
     let result = (|| -> Result<(),Box<dyn std::error::Error>> {
-        let name = (0..120).find_map(|_| {
+        let mut name = (0..120).find_map(|_| {
             thread::sleep(Duration::from_millis(250));
             system::com_port_for_serial(&serial)
         }).ok_or("enumeration timeout")?;
+        let target = std::env::args().nth(2).unwrap_or_default();
+        if !target.is_empty() && name != target {
+            let n = target.strip_prefix("COM").ok_or("bad port")?.parse::<u16>()?;
+            if !(1..=256).contains(&n) { return Err("bad port".into()); }
+            if system::com_name_holder(&target,Some(&serial)).is_some() {
+                println!("BUSY");
+                return Err("reserved port".into());
+            }
+            if system::rename_port(&serial,&target).is_err() {
+                println!("RENAME_FAILED");
+                return Err("number unavailable".into());
+            }
+            let ready=(0..80).any(|_| {
+                thread::sleep(Duration::from_millis(150));
+                system::com_port_for_serial(&serial).as_ref()==Some(&target) &&
+                    dev.is_attached() && serialport::available_ports().is_ok_and(|ps| ps.iter().any(|p|p.port_name==target))
+            });
+            if !ready { println!("RENAME_FAILED"); return Err("restart timeout".into()); }
+            name=target;
+        }
         let channel = dev.open_control()?;
         println!("{name}");
         std::io::stdout().flush()?;

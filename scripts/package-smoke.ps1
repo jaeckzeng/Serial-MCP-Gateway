@@ -2,7 +2,7 @@ $ErrorActionPreference='Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTOR -ne 'jaeckzeng' -or $env:GITHUB_REF -ne 'refs/heads/main') {throw 'Isolated owner run only'}
 $dir="$env:ProgramFiles/SerialMCPGateway"
 if ((Test-Path $dir) -or (Test-Path "$env:ProgramData/SerialMCPGateway") -or (Get-Service SerialMCPGateway -ErrorAction SilentlyContinue) -or (Get-ChildItem "$env:windir/System32/DriverStore/FileRepository" -Filter 'usbip*')) {throw 'Existing resources'}
-$exe=(Resolve-Path 'out/SerialMCPGateway-0.1.0-x64.exe').Path
+$exe=(Resolve-Path 'out/SerialMCPGateway-0.2.0-x64.exe').Path
 try {
     $p=Start-Process $exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /LOG=setup-test.log'
     Write-Host "setup=$($p.ExitCode)"

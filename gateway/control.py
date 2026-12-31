@@ -5,6 +5,7 @@ import threading
 from pathlib import Path
 from multiprocessing.connection import Client, Listener
 from .core import Fault, require
+from .binding import occupied, check_changes
 from .runtime import devices, validate
 
 ROOT=Path(os.environ.get('PROGRAMDATA','.'))/'SerialMCPGateway'
@@ -48,6 +49,7 @@ def execute(manager,msg):
         rows=msg['rows']
         validate(rows)
         require(msg['revision']==config.get('revision',0),'STALE_CONFIG')
+        check_changes(rows,config['rows'],{x.cfg['serial']:x.virtual for x in manager.links.values()},occupied())
         new=dict(config,rows=rows,revision=config.get('revision',0)+1)
         try:
             manager.apply(rows)
@@ -60,8 +62,11 @@ def execute(manager,msg):
         link=manager.links[msg['alias']]
         with link.tx:
             link.lease=None
+    elif cmd=='renumber':
+        from .renumber import move
+        return move(msg,config['rows'])
     elif cmd=='devices':
-        return dict(devices=devices())
+        return dict(devices=devices(),used=sorted(occupied()))
     elif cmd!='status':
         raise Fault('COMMAND')
     return dict(config=config,status=[v.status() for v in manager.links.values()])

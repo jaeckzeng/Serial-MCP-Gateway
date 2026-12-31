@@ -7,6 +7,13 @@ try {
     $p=Start-Process $exe -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /LOG=setup-test.log'
     Write-Host "setup=$($p.ExitCode)"
     if ($p.ExitCode -notin 0,3010) {throw 'Install failed'}
+    if (!(Test-Path "$env:ProgramData/SerialMCPGateway/access.json")) {
+        Write-Host 'No keys after installation. Capturing installer diagnostics'
+        Get-Service SerialMCPGateway -ErrorAction SilentlyContinue
+        Get-ChildItem "$env:ProgramData/SerialMCPGateway" -ErrorAction SilentlyContinue | Select-Object Name
+        & "$env:windir/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "$dir/setup.ps1" Install
+        throw 'Initial provisioning failed'
+    }
     python -c "from gateway.control import request; assert request('status')['status']==[]"
     if ($LASTEXITCODE) {throw 'IPC failed'}
     $ui=Start-Process "$dir/ui/GatewayUI.exe" -PassThru

@@ -1,26 +1,18 @@
-# A1 驱动验证记录 · 2026-12-31
+# 驱动验证 · 2027-01-01
 
-**BLOCKED_ENV（执行入口受限）**。当前工具能提交分支、读运行日志，不能发起 workflow_dispatch。手动工作流尚未进入默认分支。无驱动加载失败证据，暂不进入 B。
+**云端软件链路 GO。Windows 客户端、重启与物理串口验收待补。** 上游见 [审查记录](UPSTREAM-AUDIT.md)。
 
-## 证据与复现
-
-- [Windows 编译 #4](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/52974654630) · c8b7436。PowerShell 解析脚本并执行 scripts/build-probe.ps1，Rust 1.95.0、锁定 Cargo.lock，构建 serialloom-core 0.5.2 的 gateway_probe 示例成功。构建提示缺少 SerialLoom 自有 UMDF 驱动包，本例走 usbip-win2，不调用该安装入口。
-- [只读预检 #1](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/52974781220) · 7eac609。执行 ./scripts/validate-driver.ps1 -Install false。driver-evidence 保留 14 天。Windows Server 2022 Datacenter 20348 AMD64，管理员，Secure Boot false，SecurityServicesRunning [0]，已有 USBip 驱动包 0。未修改安全设置。
-- USBip-0.9.8.1-x64.exe 实测 SHA-256 为 38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a，与 [A0 固定值](UPSTREAM-AUDIT.md) 及 GitHub release digest 一致。安装程序 Authenticode 为 Valid。未执行 EXE。
-
-| ID | 状态 | 证据或待验证事项 |
+| ID | 状态 | 证据与边界 |
 |---|---|---|
-| D01 | PASS | 只读预检记录主机、权限、设备数量及安全基线 |
-| D02 | NOT_RUN（安装部分） | 来源、安装包哈希和安装程序签名 PASS。待查 UDE/filter 的 SYS、CAT 签名和 PnP 加载 |
-| D03 | NOT_RUN | 两次创建、按序列号枚举、打开。普通用户另测 |
-| D04 | NOT_RUN | 双向 1/2/63/64/65/511/4096 字节，逐字节比较与哈希 |
-| D05 | NOT_RUN | 对照 8N1、三档速率及 DTR/RTS。BREAK 仅记录 API，端点行为另测 |
-| D06 | NOT_RUN | 重复开关和延迟读已编写。异常杀进程恢复未覆盖 |
-| D07 | NOT_RUN | RingBuffer 和 MCP 尚未实现 |
-| D08 | NOT_RUN | 等待安装、卸载和重装，失败注入另测 |
-| D09 | BLOCKED_ENV | 需启用 Secure Boot 和 HVCI 的 Windows 客户端，含重启和无人登录 |
-| D10 | NOT_RUN | 未接入或操作物理设备 |
+| D01 | PASS | [预检](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/52974781220) Windows Server 2022 Datacenter 20348 AMD64，管理员，Secure Boot false，SecurityServicesRunning [0]，已有 USBip 包 0 |
+| D02 | PASS，重启待测 | 安装程序、驱动 SYS 和 CAT 签名通过。USBip-0.9.8.1-x64.exe SHA-256 为 38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a。安装返回 3010，设备状态 OK，VHCI 可访问 |
+| D03 | PASS，限管理员 | 两次创建并打开 COM3，设备先后存在。普通用户与同时多口待测 |
+| D04 | PASS | 两个生命周期，每轮四次打开、七种长度，合计 56 组双向逐字节及 SHA-256 比对 |
+| D05 | FAIL，部分能力 | 9600、115200、57600，8N1 与请求一致。控制线请求 DTR + RTS，但采样值含 1，两位未全部置位。BREAK 仅 API 返回正常。不得宣称硬件信号同步 |
+| D06 | PASS，部分覆盖 | 反复打开、延迟读、移除通过。进程强杀及长稳未执行 |
+| D07 | PASS，模拟 | [服务与 SDK 构建](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/53005000300)，独立游标、缓冲溢出、发送仲裁、令牌与权限 |
+| D08 | PASS，部分覆盖 | 两轮安装、卸载和清理成功。安装中断、系统重启和全部失败回滚未覆盖 |
+| D09 | BLOCKED_ENV | 托管 Server 缺少启用安全启动和 HVCI 的 Windows 10/11 客户端环境 |
+| D10 | NOT_RUN | 未接入用户设备，见[客户端清单](LOCAL-TEST.md) |
 
-## 下一轮
-
-审查并按顺序合入 A0、A1，确保 A1 最终面向 main。Actions → Windows driver validation → Run workflow，选 main 并勾选 install。只用一次性托管机，不在个人设备运行。先核对环境和安装包，安装后核对签名，测试两轮设备生命周期，最后卸载、重装及复查。若遇重启、共享设备或状态不明则保留诊断，丢弃虚拟机，不强删驱动。下载 driver-evidence 后按项目流程逐项更新。流水线成功仍需复核 D05 和未覆盖项。
+[第一次安装](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/52975964176) 遇 3010 后按旧脚本中止，成功清理。[第二次安装](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/53003836604) 使用 f42a0c258a9e393dc8fae6984e12765b03a7a374 的 scripts/validate-driver.ps1 -Install true，在隔离机上独立检查正在运行的控制器状态，未重启或修改安全设置。重测可在默认分支手动运行 Windows driver validation 并选择 install。仅限一次性云端主机，禁止将 CI 安装脚本直接用于个人系统。

@@ -2,6 +2,7 @@ name: Gateway
 on:
   push:
     branches: ['feat/**','fix/**','main']
+    paths: ['gateway/**','dashboard.py','service.py','installer/**','requirements.txt','scripts/service-smoke.ps1','.github/workflows/gateway.yml','tests/test_*.py']
 permissions:
   contents: read
 jobs:

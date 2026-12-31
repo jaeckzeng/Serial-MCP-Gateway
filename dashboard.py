@@ -160,6 +160,11 @@ class Dashboard:
 
 
 if __name__=='__main__':
+    if '--check' in sys.argv:
+        try:
+            sys.exit(0 if 'status' in request('status') else 1)
+        except Exception:
+            sys.exit(2)
     import ctypes
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
     root=tk.Tk()

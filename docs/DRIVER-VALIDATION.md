@@ -6,7 +6,7 @@
 |---|---|---|
 | D01 | PASS | [预检](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/52974781220) Windows Server 2022 Datacenter 20348 AMD64，管理员，Secure Boot false，SecurityServicesRunning [0]，已有 USBip 包 0 |
 | D02 | PASS，重启待测 | 安装程序、驱动 SYS 和 CAT 签名通过。USBip-0.9.8.1-x64.exe SHA-256 为 38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a。安装返回 3010，设备状态 OK，VHCI 可访问 |
-| D03 | PASS，限管理员 | 两次创建并打开 COM3，设备先后存在。普通用户与同时多口待测 |
+| D03 | PASS，限管理员 | 两次创建并打开 COM3，设备先后存在。双映射在 E 阶段通过（见进度），普通用户仍待测 |
 | D04 | PASS | 两个生命周期，每轮四次打开、七种长度，合计 56 组双向逐字节及 SHA-256 比对 |
 | D05 | FAIL，部分能力 | 9600、115200、57600，8N1 与请求一致。控制线请求 DTR + RTS，但采样值含 1，两位未全部置位。BREAK 仅 API 返回正常。不得宣称硬件信号同步 |
 | D06 | PASS，部分覆盖 | 反复打开、延迟读、移除通过。进程强杀及长稳未执行 |

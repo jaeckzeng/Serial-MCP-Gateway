@@ -9,17 +9,17 @@ permissions:
 concurrency: windows-driver-validation
 jobs:
   acceptance:
-    if: github.repository == 'jaeckzeng/Serial-MCP-Gateway' && github.actor == 'jaeckzeng' && github.event.head_commit.message == 'request package 4241ef85fe0faa4337376dd6d6a4acba1775d445'
+    if: github.repository == 'jaeckzeng/Serial-MCP-Gateway' && github.actor == 'jaeckzeng' && github.event.head_commit.message == 'request package 478569366a5e232820708b51c1bfeaebe544a84b'
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-          ref: 4241ef85fe0faa4337376dd6d6a4acba1775d445
+          ref: 478569366a5e232820708b51c1bfeaebe544a84b
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          run-id: 53006538622
+          run-id: 53059029332
           github-token: ${{ github.token }}
           name: Gateway-Windows-x64
           path: out
@@ -48,5 +48,5 @@ jobs:
           if ($LASTEXITCODE -or !(Test-Path upstream/target/debug/examples/synthetic.exe)) {throw 'Missing simulator'}
       - shell: pwsh
         run: |
-          if ((Get-FileHash out/SerialMCPGateway-0.1.0-x64.exe).Hash -ne 'E01FF1F1080A51AB14A2DB8398E889B44A4D6B66ADE2EC4D8E8678854EA2B3FC') { throw 'Package mismatch' }
+          if ((Get-FileHash out/SerialMCPGateway-0.2.0-x64.exe).Hash -ne '3E029C91881BFAD7DD08DE3809546959C372129E7094A5042083E5C6771D967F') { throw 'Package mismatch' }
           ./scripts/package-smoke.ps1

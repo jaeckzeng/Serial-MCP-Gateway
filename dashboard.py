@@ -52,7 +52,7 @@ class Dashboard:
                         ('撤销租约',self.revoke),('删除',self.delete),('复制 MCP 配置',self.copy)]:
             ttk.Button(bar,text=name,command=fn,style='Primary.TButton' if '新增' in name else 'TButton').pack(side='left',padx=(0,6))
         cols=['别名','物理口','虚拟口','波特率','状态','AI 权限','RX','TX','阻断','丢失']
-        self.grid=ttk.Treeview(main,columns=cols,show='headings',selectmode='browse')
+        self.grid=ttk.Treeview(main,columns=cols,height=5,show='headings',selectmode='browse')
         for c,w in zip(cols,[136,80,80,90,130,110,88,88,70,70]):
             self.grid.heading(c,text=c)
             self.grid.column(c,width=w,minwidth=45,anchor='center')
@@ -112,7 +112,7 @@ class Dashboard:
             self.info.config(text='选择一项查看详情，或新增 USB 串口映射。')
 
     def save(self,rows):
-        if not self.cfg:return
+        if not self.cfg:raise Fault('OFFLINE')
         result=request('save',rows=rows,revision=self.cfg.get('revision',0))
         self.cfg=result['config']
 
@@ -251,7 +251,7 @@ class Dashboard:
                     self.save([x for x in self.cfg['rows'] if x['serial']!=old.get('serial')]+[row])
                 win.destroy()
             except (Fault,ValueError) as exc:
-                note.config(text=ERRORS.get(str(exc),'请检查串口参数及波特率。'),foreground='#b63726')
+                note.config(text=ERRORS.get(str(exc),str(exc) if isinstance(exc,Fault) else '请检查串口参数及波特率。'),foreground='#b63726')
         bar=ttk.Frame(box)
         bar.grid(row=10,column=0,columnspan=2,sticky='e',pady=(8,0))
         ttk.Button(bar,text='取消',command=win.destroy).pack(side='left',padx=10)

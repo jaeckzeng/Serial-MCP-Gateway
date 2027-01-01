@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from .binding import inventory, windows_instances, normalize
 from .core import Link, Fault, require
 
 HOME = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path.cwd()
@@ -11,15 +12,9 @@ HOME = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path.cw
 
 def devices():
     from serial.tools.list_ports import comports
-    result = []
-    for p in comports():
-        if p.vid is None or p.pid is None or (p.vid,p.pid) == (0x1209,1):
-            continue
-        if not p.serial_number:
-            continue  # no guessing based on last COM number
-        result.append(dict(device=p.device, label=p.description,
-                           uid=f'{p.vid:04X}:{p.pid:04X}:{p.serial_number}'))
-    return result
+    ports=list(comports())
+    nodes=windows_instances()
+    return inventory(ports,nodes)
 
 
 def resolve(uid):
@@ -38,7 +33,7 @@ def worker(link, stop):
                                stopbits=c.get('stop',1), rtscts=c.get('flow')=='RTS/CTS',
                                xonxoff=c.get('flow')=='XON/XOFF', timeout=.02, write_timeout=.5) as physical:
                 require(resolve(c['uid'])==name, 'DEVICE_CHANGED')
-                with subprocess.Popen([str(HOME/'gateway_bridge.exe'), c['serial']],
+                with subprocess.Popen([str(HOME/'gateway_bridge.exe'), c['serial'],normalize(c.get('target'))],
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       creationflags=subprocess.CREATE_NO_WINDOW,bufsize=0) as child:
                     pump(link,physical,child,stop)
@@ -87,6 +82,9 @@ def pump(link, physical, child, stop):
 
     try:
         name = child.stdout.readline(32).strip().decode('ascii')
+        require(name!='BUSY', 'COM_BUSY')
+        require(name!='RENAME_FAILED','COM_RENAME_FAILED')
+        require(not link.cfg.get('target') or name==link.cfg['target'],'COM_MISMATCH')
         require(name.startswith('COM') and name[3:].isdigit(), 'VIRTUAL_DRIVER')
         link.virtual = name
         link.attach(physical,dict(device=physical.port,**physical.get_settings()))
@@ -120,6 +118,10 @@ def pump(link, physical, child, stop):
 
 def validate(rows):
     require(len(rows)<=16, 'MEMORY_BUDGET')
+    names=[normalize(row['target']) for row in rows if row.get('target')]
+    require(len(names)==len(set(names)), 'COM_DUPLICATE')
+    for row in rows:
+        require(not row.get('target') or row['target']==normalize(row['target']),'COM_RANGE')
     for field in ('alias','serial','uid'):
         require(len({c[field].casefold() for c in rows})==len(rows), 'DUPLICATE')
     for c in rows:

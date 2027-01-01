@@ -35,7 +35,21 @@ async def test():
             if len(found)!=1:
                 print('synthetic match count',len(found),[(x.vid,x.pid,bool(x.serial_number),x.serial_number==seed) for x in comports() if x.device==name])
                 raise RuntimeError('synthetic identity not unique')
-            rows.append(dict(alias='board'+str(i),serial=serial_id(),uid=found[0]['uid'],
+            from gateway.binding import inventory, windows_instances
+            physical=next(q for q in comports() if q.device==name)
+            physical.serial_number=None
+            path_uid=inventory([physical],windows_instances())[0]['uid']
+            assert ':@' in path_uid
+            if i==0:
+                assert found[0]['instance']
+                msg=dict(uid=found[0]['uid'],instance=found[0]['instance'])
+                assert request('renumber',old=name,target='COM85',**msg)['device']=='COM85'
+                physical.device='COM85'
+                assert inventory([physical],windows_instances())[0]['uid']==path_uid
+                print('PASS no-serial path remains stable after port change',flush=True)
+                assert request('renumber',old='COM85',target=name,**msg)['device']==name
+                print('PASS synthetic physical renumber',name,'COM85',name,flush=True)
+            rows.append(dict(target='COM81' if i==0 else '',alias='board'+str(i),serial=serial_id(),uid=found[0]['uid'],
                              mode='shared',enabled=True,baud=115200,bits=8,parity='N',stop=1,flow='None'))
         reserved={p.device for p in comports()}
         request('save',revision=initial['config'].get('revision',0),rows=rows)
@@ -62,6 +76,7 @@ async def test():
                 alias=row['alias']
                 mapping=next(r for r in status if r['alias']==alias)
                 name=mapping['virtual']
+                if alias=="board0": assert name=="COM81"
                 assert name not in reserved and any(p.device==name and p.vid==0x1209 and p.pid==1 for p in comports())
                 port=stack.enter_context(serial.Serial(name,115200,timeout=4,write_timeout=3))
                 await asyncio.sleep(.25)

@@ -33,6 +33,12 @@ jobs:
         run: |
           $dir = 'upstream/crates/serialloom-core/examples'
           New-Item -Force -ItemType Directory $dir | Out-Null
+          # Never take over a ComDB reservation, including one held by a disconnected device.
+          $file='upstream/crates/serialloom-core/src/driver/usb/system.rs'
+          $original=Get-Content $file -Raw
+          $safe=$original.Replace('db.claim_number(new_number, true)?','db.claim_number(new_number, false)?')
+          if ($safe -eq $original) { throw 'Check upstream ComDB changes before building' }
+          Set-Content $file -Value $safe -Encoding utf8NoBOM
           Copy-Item gateway/bridge.rs "$dir/gateway_bridge.rs"
           rustup toolchain install 1.95.0 --profile minimal
           cargo +1.95.0 build --manifest-path upstream/Cargo.toml --locked -p serialloom-core --example gateway_bridge

@@ -24,3 +24,10 @@ E01FF1F1080A51AB14A2DB8398E889B44A4D6B66ADE2EC4D8E8678854EA2B3FC
 ## 双映射端到端
 
 [已安装服务双映射验收 53007406075](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/53007406075) 使用同一已核验安装包和测试提交 4241ef85fe0faa4337376dd6d6a4acba1775d445，Windows Server 2022 上再次全新安装成功。测试进程通过专用 PID 模拟两台外接 USB 转串口设备，仅测试用软件设备改变 PID，不改动驱动文件或已安装产品。通过命名管道同时启用两条映射，SCM 服务实际创建 board0 → COM7、board1 → COM8。每条映射均验证外设发送的随机数据、NUL 和 FF 字节在虚拟串口与两个独立 MCP 客户端一致，验证人工串口写入和 AI 写入抵达相应模拟设备、只读令牌写入被拒。随后清空映射、关闭适配器并卸载。未接入物理硬件。
+
+## 0.2.0 · 2027-01-01
+
+- [Windows 安装包构建](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/53059029332) · 478569366a5e232820708b51c1bfeaebe544a84b，10 项测试通过。解压后的 SerialMCPGateway-0.2.0-x64.exe SHA-256 为 3E029C91881BFAD7DD08DE3809546959C372129E7094A5042083E5C6771D967F。
+- [隔离机安装验收](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/53059293774) 使用上述哈希。测试用 USB/IP CDC 模拟外设经 Windows 设备管理接口完成 COM5 → COM85 → COM5，模拟缺失序列号后使用实际枚举的 Windows 实例及位置，改号前后标识一致。并行映射指定 COM81 与自动 COM8，均通过已安装服务、虚拟口和 MCP 双向验证。未操作任何用户硬件。
+- [界面测试](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/53059029337) 使用 Linux 虚拟显示运行实际 Tk 控件，验证编号冲突和模拟保存。[独立演示程序](https://github.com/jaeckzeng/Serial-MCP-Gateway/actions/runs/53059029311) 已在 Windows 启动。具体交互及实测注意事项见 [PORTS.md](PORTS.md)。
+- 客户端尚需确认厂商驱动行为、普通用户和拔插恢复。无序列号设备无法区分同一插口上的同型号替换件。

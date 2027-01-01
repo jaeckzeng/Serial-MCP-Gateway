@@ -1,7 +1,7 @@
 [Setup]
 AppId=SerialMCPGateway
 AppName=Serial MCP Gateway
-AppVersion=0.1.0
+AppVersion=0.2.0
 DefaultDirName={autopf}\SerialMCPGateway
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -9,7 +9,7 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\out
-OutputBaseFilename=SerialMCPGateway-0.1.0-x64
+OutputBaseFilename=SerialMCPGateway-0.2.0-x64
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
@@ -22,6 +22,7 @@ Source: "setup.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\upstream\LICENSE"; DestDir: "{app}"; DestName: "SerialLoom-LICENSE.txt"
 Source: "..\docs\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"
 [Icons]
+Name: "{autoprograms}\Serial MCP Gateway Demo"; Filename: "{app}\ui\GatewayUI.exe"; Parameters: "--demo"
 Name: "{autoprograms}\Serial MCP Gateway"; Filename: "{app}\ui\GatewayUI.exe"
 [Run]
 Filename: "{app}\ui\GatewayUI.exe"; Description: "Open Serial MCP Gateway"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: ServiceReady
